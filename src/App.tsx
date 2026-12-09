@@ -19,6 +19,18 @@ export default function App() {
   const activeIndex = domains.findIndex((domain) => domain.id === activeId)
   const active = domains[activeIndex]
   const next = domains[(activeIndex + 1) % domains.length]
+  const [insightIndexById, setInsightIndexById] = useState<Record<DomainId, number>>({
+    physics: 0,
+    biology: 0,
+    chemistry: 0,
+    mathematics: 0,
+  })
+  const insightIndex = insightIndexById[active.id] % active.insights.length
+  const activeInsight = active.insights[insightIndex]
+
+  const showNextInsight = () => {
+    setInsightIndexById((current) => ({ ...current, [active.id]: current[active.id] + 1 }))
+  }
 
   return (
     <main className={`experience theme-${active.id}`}>
@@ -42,6 +54,16 @@ export default function App() {
         <div className="facets" aria-label={`${active.subject} themes`}>
           {active.facets.map((facet) => <span key={facet}>{facet}</span>)}
         </div>
+        <section className="discovery-card" aria-label={`${active.subject} field note`}>
+          <div className="discovery-meta">
+            <span>FIELD NOTE {String(insightIndex + 1).padStart(2, '0')} / {String(active.insights.length).padStart(2, '0')}</span>
+            <span>{activeInsight.label}</span>
+          </div>
+          <p>{activeInsight.text}</p>
+          <button className="discovery-next" onClick={showNextInsight} aria-label={`Show another ${active.subject} discovery`}>
+            FIND ANOTHER DETAIL <span aria-hidden="true">↗</span>
+          </button>
+        </section>
         <button className="next-button" onClick={() => setActiveId(next.id)}>
           <span>MEET THE NEXT PRINCIPLE</span>
           <strong>{next.subject}</strong>
@@ -68,7 +90,7 @@ export default function App() {
         })}
       </nav>
 
-      <div className="explore-hint"><span className="mouse-mark"><i /></span> SELECT A FORM IN THE COSMOS</div>
+      <div className="explore-hint"><span className="mouse-mark"><i /></span> SELECT A FORM · DRAG TO TURN</div>
       <a
         className="image-credit"
         href="https://science.nasa.gov/missions/webb/webb-celebrates-first-year-of-science-with-close-up-on-birth-of-sun-like-stars/"

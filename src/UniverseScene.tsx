@@ -186,6 +186,9 @@ function addMathematicsForm(group: THREE.Group, color: number) {
 function createCharacter(id: DomainId, color: number) {
   const group = new THREE.Group()
   group.userData.domainId = id
+  group.userData.userRotationX = 0
+  group.userData.angularVelocityX = 0
+  group.userData.angularVelocityY = 0
   switch (id) {
     case 'physics':
       addPhysicsForm(group, color)
@@ -348,23 +351,85 @@ export default function UniverseScene({ activeId, onSelect }: UniverseSceneProps
     const raycaster = new THREE.Raycaster()
     raycaster.params.Points!.threshold = 0.1
     const pointer = new THREE.Vector2()
-    const pick = (event: PointerEvent) => {
+    let dragState: {
+      pointerId: number
+      startX: number
+      startY: number
+      lastX: number
+      lastY: number
+      domainId: DomainId
+      moved: boolean
+    } | null = null
+
+    const domainAtPointer = (event: PointerEvent) => {
       const rect = renderer.domElement.getBoundingClientRect()
       pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1)
       raycaster.setFromCamera(pointer, camera)
       const intersections = raycaster.intersectObjects(characters, true)
       const hit = intersections.find((entry) => entry.object.userData.domainId)
-      if (hit) selectRef.current(hit.object.userData.domainId as DomainId)
+      return hit?.object.userData.domainId as DomainId | undefined
     }
-    const hover = (event: PointerEvent) => {
-      const rect = renderer.domElement.getBoundingClientRect()
-      pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1)
-      raycaster.setFromCamera(pointer, camera)
-      const intersects = raycaster.intersectObjects(characters, true)
-      renderer.domElement.style.cursor = intersects.some((entry) => entry.object.userData.domainId) ? 'pointer' : 'default'
+    const pointerDown = (event: PointerEvent) => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return
+      const domainId = domainAtPointer(event)
+      if (!domainId) return
+      dragState = {
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        lastX: event.clientX,
+        lastY: event.clientY,
+        domainId,
+        moved: false,
+      }
+      renderer.domElement.setPointerCapture(event.pointerId)
+      renderer.domElement.style.cursor = domainId === activeRef.current ? 'grab' : 'pointer'
     }
-    renderer.domElement.addEventListener('pointerup', pick)
-    renderer.domElement.addEventListener('pointermove', hover)
+    const pointerMove = (event: PointerEvent) => {
+      if (dragState?.pointerId === event.pointerId && dragState.domainId === activeRef.current) {
+        const distance = Math.hypot(event.clientX - dragState.startX, event.clientY - dragState.startY)
+        if (distance > 5) dragState.moved = true
+        if (dragState.moved) {
+          const group = characters.find((character) => character.userData.domainId === dragState?.domainId)
+          if (group) {
+            const deltaX = event.clientX - dragState.lastX
+            const deltaY = event.clientY - dragState.lastY
+            group.rotation.y += deltaX * 0.008
+            group.userData.userRotationX = THREE.MathUtils.clamp(
+              (group.userData.userRotationX as number) + deltaY * 0.008,
+              -1.15,
+              1.15,
+            )
+            group.userData.angularVelocityY = deltaX * 0.002
+            group.userData.angularVelocityX = deltaY * 0.001
+            renderer.render(scene, camera)
+          }
+          dragState.lastX = event.clientX
+          dragState.lastY = event.clientY
+          renderer.domElement.style.cursor = 'grabbing'
+          return
+        }
+      }
+      if (!dragState) {
+        const domainId = domainAtPointer(event)
+        renderer.domElement.style.cursor = domainId ? (domainId === activeRef.current ? 'grab' : 'pointer') : 'default'
+      }
+    }
+    const pointerUp = (event: PointerEvent) => {
+      if (dragState?.pointerId !== event.pointerId) return
+      const completed = dragState
+      dragState = null
+      if (!completed.moved) selectRef.current(completed.domainId)
+      renderer.domElement.style.cursor = 'default'
+    }
+    const pointerCancel = (event: PointerEvent) => {
+      if (dragState?.pointerId === event.pointerId) dragState = null
+      renderer.domElement.style.cursor = 'default'
+    }
+    renderer.domElement.addEventListener('pointerdown', pointerDown)
+    renderer.domElement.addEventListener('pointermove', pointerMove)
+    renderer.domElement.addEventListener('pointerup', pointerUp)
+    renderer.domElement.addEventListener('pointercancel', pointerCancel)
 
     const resize = () => {
       const width = host.clientWidth || window.innerWidth
@@ -396,6 +461,7 @@ export default function UniverseScene({ activeId, onSelect }: UniverseSceneProps
     resize()
 
     const clock = new THREE.Clock()
+    const cameraFocus = new THREE.Vector2(0.72, 0)
     const animate = () => {
       if (disposed) return
       if (!reducedMotion) {
@@ -409,8 +475,15 @@ export default function UniverseScene({ activeId, onSelect }: UniverseSceneProps
             physics: [-1.28, 1.0], biology: [1.28, 1.0], chemistry: [-1.28, -1.0], mathematics: [1.28, -1.0],
           } : domainPositions)[group.userData.domainId as DomainId]
           group.position.y = baseY + Math.sin(time * 0.55 + phase) * (selected ? 0.11 : 0.07)
-          group.rotation.y += 0.0016 * (selected ? 1 : -0.55)
-          group.rotation.x = Math.sin(time * 0.25 + phase) * 0.045
+          const isBeingDragged = dragState?.domainId === group.userData.domainId && Boolean(dragState?.moved)
+          if (!isBeingDragged) {
+            group.userData.angularVelocityX *= 0.92
+            group.userData.angularVelocityY *= 0.92
+          }
+          group.rotation.y += 0.0016 * (selected ? 1 : -0.55) + (group.userData.angularVelocityY as number)
+          const idleTilt = Math.sin(time * 0.25 + phase) * 0.045
+          const targetTilt = idleTilt + (group.userData.userRotationX as number) + (group.userData.angularVelocityX as number)
+          group.rotation.x = THREE.MathUtils.lerp(group.rotation.x, targetTilt, 0.12)
           const targetScale = (window.innerWidth < 720 ? 0.79 : 1) * (selected ? 1.1 : 0.82)
           const currentScale = group.scale.x
           const nextScale = THREE.MathUtils.lerp(currentScale, targetScale, 0.035)
@@ -423,12 +496,14 @@ export default function UniverseScene({ activeId, onSelect }: UniverseSceneProps
         const selectedCharacter = characters.find((group) => group.userData.domainId === activeRef.current)
         const focus = selectedCharacter?.position ?? new THREE.Vector3(0.72, 0, 0)
         const compact = window.innerWidth < 720
-        const focusX = THREE.MathUtils.lerp(0.72, focus.x, 0.12)
-        const focusY = THREE.MathUtils.lerp(0, focus.y, 0.12)
-        camera.position.x = THREE.MathUtils.lerp(camera.position.x, focusX, 0.018)
-        camera.position.y = THREE.MathUtils.lerp(camera.position.y, focusY, 0.018)
-        camera.position.z = THREE.MathUtils.lerp(camera.position.z, compact ? 12.9 : 10.7, 0.018)
-        camera.lookAt(focusX, focusY, 0)
+        const targetX = selectedCharacter ? focus.x - (compact ? 0 : 1.5) : 0.72
+        const targetY = selectedCharacter ? focus.y - (compact ? 0.9 : 0) : 0
+        cameraFocus.x = THREE.MathUtils.lerp(cameraFocus.x, targetX, 0.035)
+        cameraFocus.y = THREE.MathUtils.lerp(cameraFocus.y, targetY, 0.035)
+        camera.position.x = THREE.MathUtils.lerp(camera.position.x, cameraFocus.x, 0.035)
+        camera.position.y = THREE.MathUtils.lerp(camera.position.y, cameraFocus.y, 0.035)
+        camera.position.z = THREE.MathUtils.lerp(camera.position.z, compact ? 10.9 : 8.7, 0.018)
+        camera.lookAt(cameraFocus.x, cameraFocus.y, 0)
         orbitTrace.material.opacity = 0.13 + Math.sin(time * 0.3) * 0.03
         renderer.render(scene, camera)
       }
@@ -440,8 +515,10 @@ export default function UniverseScene({ activeId, onSelect }: UniverseSceneProps
       disposed = true
       cancelAnimationFrame(frame)
       observer.disconnect()
-      renderer.domElement.removeEventListener('pointerup', pick)
-      renderer.domElement.removeEventListener('pointermove', hover)
+      renderer.domElement.removeEventListener('pointerdown', pointerDown)
+      renderer.domElement.removeEventListener('pointermove', pointerMove)
+      renderer.domElement.removeEventListener('pointerup', pointerUp)
+      renderer.domElement.removeEventListener('pointercancel', pointerCancel)
       scene.traverse((object) => {
         if (object instanceof THREE.Mesh || object instanceof THREE.Line || object instanceof THREE.Points) {
           object.geometry.dispose()

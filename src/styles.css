@@ -41,7 +41,7 @@ button:focus-visible, a:focus-visible { outline: 1px solid var(--accent); outlin
 .theme-chemistry { --accent: #ffb38f; }
 .theme-mathematics { --accent: #c1b3ff; }
 .universe-scene { position: absolute; inset: 0; z-index: -1; overflow: hidden; }
-.universe-scene canvas { position: absolute; inset: 0; touch-action: manipulation; }
+.universe-scene canvas { position: absolute; inset: 0; touch-action: none; }
 .ambient-wash {
   position: absolute;
   z-index: -1;
@@ -110,6 +110,20 @@ button:focus-visible, a:focus-visible { outline: 1px solid var(--accent); outlin
 .description { max-width: 376px; margin: 0; color: var(--ink-soft); font-size: 12px; line-height: 1.8; letter-spacing: .005em; }
 .facets { display: flex; flex-wrap: wrap; gap: 8px 15px; margin-top: 19px; color: var(--ink-muted); font-size: 8px; letter-spacing: .09em; }
 .facets span::before { content: '—'; color: var(--accent); margin-right: 6px; }
+.discovery-card {
+  margin-top: 16px;
+  padding: 11px 13px 10px;
+  border: 1px solid rgba(230, 233, 237, .12);
+  border-left: 1px solid var(--accent);
+  background: linear-gradient(110deg, rgba(16, 20, 28, .76), rgba(12, 15, 21, .36));
+  backdrop-filter: blur(12px);
+}
+.discovery-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; color: var(--accent); font-family: var(--mono); font-size: 7px; letter-spacing: .1em; }
+.discovery-meta span:last-child { color: var(--ink-muted); }
+.discovery-card p { margin: 8px 0 8px; max-width: 360px; color: var(--ink-soft); font-size: 10.5px; line-height: 1.58; }
+.discovery-next { display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: transparent; color: var(--ink-muted); font-family: var(--mono); font-size: 7px; letter-spacing: .11em; cursor: pointer; transition: color .2s ease; }
+.discovery-next span { color: var(--accent); font-size: 11px; }
+.discovery-next:hover { color: #f2f1ec; }
 .next-button {
   position: relative;
   display: flex;
@@ -223,6 +237,10 @@ button:focus-visible, a:focus-visible { outline: 1px solid var(--accent); outlin
   .thesis { max-width: 440px; margin-bottom: 8px; font-size: 17px; }
   .description { max-width: 600px; font-size: 10.5px; line-height: 1.62; }
   .facets { margin-top: 10px; gap: 7px 12px; font-size: 7px; }
+  .discovery-card { margin-top: 10px; padding: 9px 10px 8px; }
+  .discovery-card p { margin: 6px 0; font-size: 9.5px; line-height: 1.5; }
+  .discovery-meta { font-size: 6.5px; }
+  .discovery-next { font-size: 6.5px; }
   .next-button { display: none; }
   .domain-nav {
     right: 18px;
