@@ -2,6 +2,10 @@
 
 Axioma is an interactive 3D universe where Physics, Biology, Chemistry, and Mathematics appear as four distinct living principles of reality. Each figure is an abstract character, not a scientist avatar or a simulation.
 
+## Source repository
+
+[github.com/ethcocoder/axioma-four-foundations](https://github.com/ethcocoder/axioma-four-foundations)
+
 ## Run locally
 
 Requires Node.js 20.19+ or 22.12+ and pnpm 11. Install dependencies with `pnpm install`, then start the development server with `pnpm dev`. Create a production build with `pnpm build`.
